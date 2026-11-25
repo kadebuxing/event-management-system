@@ -1,11 +1,11 @@
-# Jira to Code Traceability
+﻿# Jira to Code Traceability
 
-This document links each completed Jira item in the **Event Management and Staffing System** project to the Java implementation and the commits that introduced it. It supports the Phase 2 evidence for the individual screencast.
+This document links each completed Jira item in the **Event Management and Staffing System** project to the Java implementation and the commits that introduced it. It supports the Phase 3 & 4 evidence for the individual screencast.
 
 - Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
 - Repository: <https://github.com/kadebuxing/event-management-system>
-- Snapshot date: 24 October 2026
-- Scope: the 9 items marked **Done** in Jira. The 3 items still in **To Do** are intentionally not implemented.
+- Snapshot date: 25 November 2026
+- Scope: the 10 items marked **Done** in Jira. The 2 items still in **To Do** are intentionally not implemented.
 
 ## Status Summary
 
@@ -21,10 +21,10 @@ This document links each completed Jira item in the **Event Management and Staff
 | OPEN-8 | Cancel Event | 3 | Done | `EventService.cancelEvent`, `restoreEvent`; menu 5 | `427b769`, `582c044` |
 | OPEN-9 | Data Persistence | 5 | Done | `FileEventRepository` atomic save, domain records; startup load in `Main` | `e6f3d9e`, `582c044` |
 | OPEN-10 | Edit Event | 2 | Done | `EventService.editEvent`; menu 4 | `427b769`, `582c044` |
-| OPEN-11 | Add JUnit regression suite | 5 | **To Do** | Not implemented (no `src/test`, JUnit or CI) | - |
+| OPEN-11 | Add JUnit regression suite | 5 | Done | JUnit 5 suite in `src/test/java`; `InMemoryEventRepository` test double | `5ed1a55` |
 | OPEN-12 | Add file locking for concurrent access | 3 | **To Do** | Not implemented (single-process use only) | - |
 
-Total: **30 / 43 story points**, **9 / 12 items Done**.
+Total: **35 / 43 story points**, **10 / 12 items Done**.
 
 ## Selected Story: OPEN-3 Register Attendee
 
@@ -42,13 +42,47 @@ Total: **30 / 43 story points**, **9 / 12 items Done**.
 
 ### Code path
 
-`ConsoleApp.registerAttendeeFlow` → `EventService.registerAttendee` → `registeredCount` and `nextRegistrationReference` → `new Registration(...)` → `commit(...)` → `FileEventRepository.save(...)`.
+`ConsoleApp.registerAttendeeFlow` 鈫?`EventService.registerAttendee` 鈫?`registeredCount` and `nextRegistrationReference` 鈫?`new Registration(...)` 鈫?`commit(...)` 鈫?`FileEventRepository.save(...)`.
 
 Related model and persistence: `Registration` record (reference, event ID, attendee name, timestamp, attended flag) and the `R|...` line in the single-file data format.
 
 ### Why this story was selected for the screencast
 
 OPEN-3 is the central business flow: it is the point where an event, the capacity rule, a persistent registration and a unique reference meet. It depends on OPEN-9 (storage) and OPEN-1 (an event must exist), so it demonstrates the layered design end to end rather than an isolated screen.
+
+## Testing (OPEN-11)
+
+**User story:** As a developer, I want an automated regression suite, so that later
+changes cannot silently break the booking rules that OPEN-1, OPEN-3, OPEN-4 and
+OPEN-9 established.
+
+### Test design
+
+| Decision | Rationale |
+| --- | --- |
+| JUnit 5 + `maven-surefire-plugin` | The project already builds with Maven, so the suite runs with `./mvnw test` and no extra tooling. |
+| Fixed `Clock` in every service test | "Future" and "past" are business rules, so the suite must not depend on the day it runs. A frozen clock makes the boundary cases reproducible. |
+| `InMemoryEventRepository` test double | Service tests should not touch the file system. The double also records `save` calls, so tests can assert *that* persistence happened and how often. |
+| Failure injection (`failOnSave`) | Proves the rollback rule: when the repository throws, the in-memory state must not contain the half-committed change. |
+| Real file I/O only in `FileEventRepositoryTest` | The file format, escaping and atomic replace are the actual subject under test there, so `@TempDir` is used instead of a mock. |
+| Equivalence classes and boundaries | Validation is tested with valid, blank, past, zero and negative inputs; capacity with below/equal/above the registered count. |
+
+### Test inventory (34 tests)
+
+| Class | Tests | Focus |
+| --- | --- | --- |
+| `EventServiceTest` | 20 | Validation, capacity limits, registration, attendance, cancellation, persistence reload, rollback |
+| `FileEventRepositoryTest` | 7 | Round-trip, unicode and `|` escaping, malformed/duplicate/orphan records, comment handling |
+| `EventTest` | 5 | Record invariants, immutability, `hasStarted` boundary |
+
+### Acceptance criteria and evidence
+
+| Acceptance criterion | Where it is implemented |
+| --- | --- |
+| Every Done story has automated tests covering its main and error paths. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9). |
+| The suite runs from a single command. | `./mvnw test` 鈥?34 tests, 0 failures, ~4 s including compilation. |
+| Tests are deterministic. | All service tests use `Clock.fixed(...)`; no test depends on `LocalDateTime.now()`. |
+| Storage failure never leaves the application in a corrupt state. | `rollsBackWhenSaveFails` asserts the failed event does not appear in `service.events()`. |
 
 ## Commit History
 
@@ -60,6 +94,7 @@ OPEN-3 is the central business flow: it is the point where an event, the capacit
 | `64b3b2f` | `feat(OPEN-3/5/6): implement attendee registration, attendance and cancellation` | Registration references, capacity blocking, attendance, cancellation |
 | `582c044` | `feat: add console workflows and application entry point` | Menu, validation, tables, UTF-8 startup, data-file configuration |
 | `fabe54b` | `docs: add README with setup and Jira progress` | Build/run instructions and Jira mapping |
+| `5ed1a55` | `test(OPEN-11): add JUnit 5 regression suite` | JUnit 5 setup, 34 tests, in-memory repository double, traceability update |
 
 The history is layered by responsibility and by Jira key, so the commits for OPEN-3 can be inspected independently of the UI work.
 
@@ -68,7 +103,6 @@ The history is layered by responsibility and by Jira key, so the commits for OPE
 | Jira item | Why it remains To Do |
 | --- | --- |
 | OPEN-7 Generate Reports | Would add a report view and export path that do not exist in the current Jira scope. |
-| OPEN-11 JUnit regression suite | Explicitly out of scope for the Phase 1–2 screencast; no test dependency or CI workflow is present. |
 | OPEN-12 File locking | The application is documented as single-process; no lock file or optimistic version check is implemented. |
 
 Keeping these items unimplemented is deliberate: the repository reflects the current Jira board rather than a completed future state.
@@ -79,5 +113,7 @@ Keeping these items unimplemented is deliberate: the repository reflects the cur
 ./mvnw clean package
 java -jar target/event-management-system-1.0.0.jar
 ```
+
+Run the automated suite with `./mvnw test`.
 
 Use menu 1 to create a future event, menu 7 to register an attendee, then menu 3 to view the registration. Restart the application to confirm the record is still present.

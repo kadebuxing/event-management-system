@@ -1,25 +1,79 @@
 # Event Management System
 
-Simple Java event manager for my Agile Software Design 3 project.
+A Java 17 console application for organising events: create and edit events, manage
+capacity, register attendees, track attendance and cancel registrations. All data is
+persisted to a local file with an atomic write, so a crash during a save never leaves
+a half-written data file behind.
 
-It is a Java 17 console app for creating events, registering attendees, managing capacity and tracking attendance. Data is saved in a local file.
+Built as the individual project for **Agile Software Design 3** (Phases 3 & 4:
+Testing & Quality, Finalisation & Delivery).
 
-## Run
+## Features
+
+| Capability | Class | Jira |
+| --- | --- | --- |
+| Create an event | `EventService.createEvent` | OPEN-1 |
+| List and inspect events | `EventService.events`, `ConsoleApp` | OPEN-2 |
+| Register an attendee with a unique reference | `EventService.registerAttendee` | OPEN-3 |
+| Manage capacity (never below registered count) | `EventService.updateCapacity` | OPEN-4 |
+| Track attendance | `EventService.markAttended` | OPEN-5 |
+| Cancel a registration | `EventService.cancelRegistration` | OPEN-6 |
+| Cancel / restore an event | `EventService.cancelEvent`, `restoreEvent` | OPEN-8 |
+| Atomic file persistence | `FileEventRepository` | OPEN-9 |
+| Edit an event | `EventService.editEvent` | OPEN-10 |
+| JUnit 5 regression suite | `src/test/java` | OPEN-11 |
+
+## Build
 
 Git Bash:
 
 ```bash
 ./mvnw clean package
-java -jar target/event-management-system-1.0.0.jar
 ```
 
 Windows:
 
 ```bat
 mvnw.cmd clean package
-java -jar target\event-management-system-1.0.0.jar
 ```
 
-The data file is `data/events.db` by default. You can override it with `-Devent.data.file=<path>`.
+## Test
 
-Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
+```bash
+./mvnw test          # or: mvnw.cmd test
+```
+
+The suite has **34 tests** and runs in under a second against a fixed clock, so it is
+deterministic and independent of the machine's date.
+
+| Test class | Tests | Covers |
+| --- | --- | --- |
+| `EventServiceTest` | 20 | Business rules: validation, capacity limits, registration, attendance, cancellation, rollback when persistence fails |
+| `FileEventRepositoryTest` | 7 | File format round-trip, unicode and `|` escaping, corrupt/duplicate/orphan records, atomic replace |
+| `EventTest` | 5 | Domain invariants: positive capacity, immutability of records, `hasStarted` boundary |
+
+`InMemoryEventRepository` (in `src/test/java/com/eventmanagement/support`) is a test
+double that records writes and can simulate a disk failure, which is how the
+"state is not mutated when the save fails" rule is verified.
+
+## Run
+
+```bash
+java -jar target/event-management-system-1.0.0.jar
+```
+
+The data file is `data/events.db` by default; override it with `-Devent.data.file=<path>`.
+
+## Project evidence
+
+- Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
+- Jira-to-code traceability (acceptance criteria, commits, deferred items):
+  [`docs/jira-traceability.md`](docs/jira-traceability.md)
+
+## How to reproduce the selected story (OPEN-3)
+
+1. Menu **1** — create a future event with a capacity of 2.
+2. Menu **7** — register two attendees; note the `REG-XXXXXX` references.
+3. Menu **7** again — the third attempt is blocked with the capacity message.
+4. Menu **8** — cancel one registration; a place becomes available again.
+5. Restart the application and use menu **3** — the registrations are still present.
