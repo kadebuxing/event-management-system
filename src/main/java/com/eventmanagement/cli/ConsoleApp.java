@@ -1,10 +1,17 @@
 package com.eventmanagement.cli;
 
 import com.eventmanagement.domain.Event;
+import com.eventmanagement.domain.EventStatus;
 import com.eventmanagement.domain.Registration;
+import com.eventmanagement.service.EventReport;
 import com.eventmanagement.service.EventService;
 import com.eventmanagement.service.EventServiceException;
+import com.eventmanagement.service.Report;
+import com.eventmanagement.service.ReportOverview;
+import com.eventmanagement.service.ReportService;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -27,11 +34,13 @@ public final class ConsoleApp {
     private final EventService service;
     private final ConsoleIO io;
     private final String dataFile;
+    private final ReportService reportService;
 
     public ConsoleApp(EventService service, ConsoleIO io, String dataFile) {
         this.service = service;
         this.io = io;
         this.dataFile = dataFile;
+        this.reportService = new ReportService(service);
     }
 
     public void run() {
@@ -56,11 +65,12 @@ public final class ConsoleApp {
                         case "7" -> registerAttendeeFlow();
                         case "8" -> cancelRegistrationFlow();
                         case "9" -> markAttendanceFlow();
+                        case "10" -> reportsFlow();
                         case "0" -> {
                             io.println("Goodbye.");
                             return;
                         }
-                        default -> io.println("Invalid option. Enter a number from 0 to 9.");
+                        default -> io.println("Invalid option. Enter a number from 0 to 10.");
                     }
                 } catch (ConsoleIO.EndOfInputException ex) {
                     throw ex;
@@ -88,7 +98,67 @@ public final class ConsoleApp {
         io.println("7. Register attendee");
         io.println("8. Cancel registration");
         io.println("9. Mark attendance");
+        io.println("10. Reports");
         io.println("0. Exit");
+    }
+
+    private void reportsFlow() {
+        io.println("--- Reports ---");
+        Report report = reportService.generate();
+        ReportOverview overview = report.overview();
+        if (overview.totalEvents() == 0) {
+            io.println("There are no events to report on yet.");
+            return;
+        }
+
+        io.println("Generated: " + formatDate(report.generatedAt()));
+        io.println();
+        io.println("Overview");
+        io.println("  Events: " + overview.totalEvents()
+                + " (active " + overview.activeEvents()
+                + ", cancelled " + overview.cancelledEvents()
+                + ", upcoming " + overview.upcomingEvents()
+                + ", past " + overview.pastEvents() + ")");
+        io.println("  Capacity: " + overview.totalCapacity()
+                + "   Registered: " + overview.totalRegistered()
+                + "   Attended: " + overview.totalAttended());
+        io.println("  Fill rate: " + overview.fillRatePercent()
+                + "%   Attendance rate: " + overview.attendanceRatePercent() + "%");
+        io.println();
+        io.println("Per-event breakdown");
+
+        List<List<String>> rows = new ArrayList<>();
+        for (EventReport row : report.events()) {
+            rows.add(List.of(
+                    row.eventId(),
+                    row.name(),
+                    formatDate(row.start()),
+                    row.status() == EventStatus.CANCELLED ? "Cancelled" : "Active",
+                    Integer.toString(row.capacity()),
+                    Integer.toString(row.registered()),
+                    Integer.toString(row.attended()),
+                    Integer.toString(row.available()),
+                    row.fillRatePercent() + "%",
+                    row.attendanceRatePercent() + "%"));
+        }
+        TablePrinter.print(io, List.of(
+                "ID", "Name", "Date & time", "Status",
+                "Capacity", "Registered", "Attended", "Available", "Fill", "Attendance"), rows);
+
+        io.println();
+        if (!io.confirm("Export this report to CSV? (y/N): ")) {
+            return;
+        }
+        String rawPath = io.readLine("File path [reports/event-report.csv]: ").trim();
+        Path target = rawPath.isEmpty()
+                ? Path.of("reports", "event-report.csv")
+                : Path.of(rawPath);
+        try {
+            Path written = reportService.writeCsv(report, target);
+            io.println("Report exported to " + written);
+        } catch (IOException ex) {
+            io.println("Report not exported: " + ex.getMessage());
+        }
     }
 
     private void createEventFlow() {

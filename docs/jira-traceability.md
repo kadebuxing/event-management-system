@@ -1,11 +1,11 @@
-﻿# Jira to Code Traceability
+# Jira to Code Traceability
 
 This document links each completed Jira item in the **Event Management and Staffing System** project to the Java implementation and the commits that introduced it. It supports the Phase 3 & 4 evidence for the individual screencast.
 
 - Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
 - Repository: <https://github.com/kadebuxing/event-management-system>
 - Snapshot date: 25 November 2026
-- Scope: the 10 items marked **Done** in Jira. The 2 items still in **To Do** are intentionally not implemented.
+- Scope: all 12 items are implemented and marked **Done** in Jira.
 
 ## Status Summary
 
@@ -17,14 +17,14 @@ This document links each completed Jira item in the **Event Management and Staff
 | OPEN-4 | Manage Event Capacity | 3 | Done | `EventService.updateCapacity`, capacity check in `registerAttendee`; menu 6 | `427b769`, `64b3b2f`, `582c044` |
 | OPEN-5 | Track Attendance | 2 | Done | `EventService.markAttended`, `attendedCount`; menu 9 | `64b3b2f`, `582c044` |
 | OPEN-6 | Cancel Registration | 2 | Done | `EventService.cancelRegistration`; menu 8 | `64b3b2f`, `582c044` |
-| OPEN-7 | Generate Reports | 5 | **To Do** | Not implemented (no report view or export) | - |
+| OPEN-7 | Generate Reports | 5 | Done | `ReportService`, `EventReport`, `ReportOverview`; menu 10 with CSV export | `a7311ba` |
 | OPEN-8 | Cancel Event | 3 | Done | `EventService.cancelEvent`, `restoreEvent`; menu 5 | `427b769`, `582c044` |
 | OPEN-9 | Data Persistence | 5 | Done | `FileEventRepository` atomic save, domain records; startup load in `Main` | `e6f3d9e`, `582c044` |
 | OPEN-10 | Edit Event | 2 | Done | `EventService.editEvent`; menu 4 | `427b769`, `582c044` |
 | OPEN-11 | Add JUnit regression suite | 5 | Done | JUnit 5 suite in `src/test/java`; `InMemoryEventRepository` test double | `5ed1a55` |
-| OPEN-12 | Add file locking for concurrent access | 3 | **To Do** | Not implemented (single-process use only) | - |
+| OPEN-12 | Add file locking for concurrent access | 3 | Done | `FileEventRepository` shared/exclusive `FileLock` on a `.lock` file with timeout | `a7311ba` |
 
-Total: **35 / 43 story points**, **10 / 12 items Done**.
+Total: **43 / 43 story points**, **12 / 12 items Done**.
 
 ## Selected Story: OPEN-3 Register Attendee
 
@@ -67,12 +67,13 @@ OPEN-9 established.
 | Real file I/O only in `FileEventRepositoryTest` | The file format, escaping and atomic replace are the actual subject under test there, so `@TempDir` is used instead of a mock. |
 | Equivalence classes and boundaries | Validation is tested with valid, blank, past, zero and negative inputs; capacity with below/equal/above the registered count. |
 
-### Test inventory (34 tests)
+### Test inventory (42 tests)
 
 | Class | Tests | Focus |
 | --- | --- | --- |
 | `EventServiceTest` | 20 | Validation, capacity limits, registration, attendance, cancellation, persistence reload, rollback |
-| `FileEventRepositoryTest` | 7 | Round-trip, unicode and `|` escaping, malformed/duplicate/orphan records, comment handling |
+| `FileEventRepositoryTest` | 10 | Round-trip, unicode and `|` escaping, malformed/duplicate/orphan records, comments, lock file and lock timeout, concurrent writers |
+| `ReportServiceTest` | 5 | Aggregation, zero denominators, CSV quoting, CSV file writing |
 | `EventTest` | 5 | Record invariants, immutability, `hasStarted` boundary |
 
 ### Acceptance criteria and evidence
@@ -80,7 +81,7 @@ OPEN-9 established.
 | Acceptance criterion | Where it is implemented |
 | --- | --- |
 | Every Done story has automated tests covering its main and error paths. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9). |
-| The suite runs from a single command. | `./mvnw test` 鈥?34 tests, 0 failures, ~4 s including compilation. |
+| The suite runs from a single command. | `./mvnw test` — 42 tests, 0 failures, ~5 s including compilation. |
 | Tests are deterministic. | All service tests use `Clock.fixed(...)`; no test depends on `LocalDateTime.now()`. |
 | Storage failure never leaves the application in a corrupt state. | `rollsBackWhenSaveFails` asserts the failed event does not appear in `service.events()`. |
 
@@ -94,18 +95,27 @@ OPEN-9 established.
 | `64b3b2f` | `feat(OPEN-3/5/6): implement attendee registration, attendance and cancellation` | Registration references, capacity blocking, attendance, cancellation |
 | `582c044` | `feat: add console workflows and application entry point` | Menu, validation, tables, UTF-8 startup, data-file configuration |
 | `fabe54b` | `docs: add README with setup and Jira progress` | Build/run instructions and Jira mapping |
-| `5ed1a55` | `test(OPEN-11): add JUnit 5 regression suite` | JUnit 5 setup, 34 tests, in-memory repository double, traceability update |
+| `3d4ca2b` | `test(OPEN-11): add JUnit 5 regression suite` | JUnit 5 setup, 34 tests, in-memory repository double, traceability update |
+| `a7311ba` | `feat(OPEN-7/OPEN-12): add report generation and file locking` | Report service with CSV export, menu 10, shared/exclusive file locking with timeout, 8 new tests |
 
 The history is layered by responsibility and by Jira key, so the commits for OPEN-3 can be inspected independently of the UI work.
 
-## Intentionally Deferred Items
+## Delivered Scope
 
-| Jira item | Why it remains To Do |
-| --- | --- |
-| OPEN-7 Generate Reports | Would add a report view and export path that do not exist in the current Jira scope. |
-| OPEN-12 File locking | The application is documented as single-process; no lock file or optimistic version check is implemented. |
+All 12 items in the Jira backlog are implemented, so nothing is carried forward as
+"deferred". Two of them were the last increment of the project:
 
-Keeping these items unimplemented is deliberate: the repository reflects the current Jira board rather than a completed future state.
+| Jira item | What was added | Evidence |
+| --- | --- | --- |
+| OPEN-7 Generate Reports | `ReportService` builds an overview plus one row per event (capacity, registered, attended, available, fill % and attendance %), printed as a console table by menu 10 and exportable to CSV. | `ReportServiceTest`; manual run of menu 10 writes `reports/event-report.csv`. |
+| OPEN-12 File locking | `FileEventRepository` takes an exclusive `FileLock` on a sibling `data.txt.lock` for writes and a shared lock for reads, waiting at most 5 s before failing with a clear message. Locking a separate file keeps the atomic move of the data file safe. | `saveTimesOutWhileLocked`, `concurrentWritersStayConsistent`, `createsLockFile`. |
+
+### Why file locking needed care
+
+The data file is replaced on every save (write to a temp file, then atomic move). Locking
+the data file itself would therefore be useless: the inode being locked is replaced. The
+lock is taken on a stable sibling file instead, so two processes contend on the same
+inode even though the data file is swapped underneath them.
 
 ## Reproducing the Evidence
 

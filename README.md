@@ -22,6 +22,8 @@ Testing & Quality, Finalisation & Delivery).
 | Atomic file persistence | `FileEventRepository` | OPEN-9 |
 | Edit an event | `EventService.editEvent` | OPEN-10 |
 | JUnit 5 regression suite | `src/test/java` | OPEN-11 |
+| Generate reports (console table + CSV export) | `ReportService`, menu 10 | OPEN-7 |
+| File locking for concurrent access | `FileEventRepository` (shared/exclusive `FileLock`) | OPEN-12 |
 
 ## Build
 
@@ -43,13 +45,14 @@ mvnw.cmd clean package
 ./mvnw test          # or: mvnw.cmd test
 ```
 
-The suite has **34 tests** and runs in under a second against a fixed clock, so it is
+The suite has **42 tests** and runs in a few seconds against a fixed clock, so it is
 deterministic and independent of the machine's date.
 
 | Test class | Tests | Covers |
 | --- | --- | --- |
 | `EventServiceTest` | 20 | Business rules: validation, capacity limits, registration, attendance, cancellation, rollback when persistence fails |
-| `FileEventRepositoryTest` | 7 | File format round-trip, unicode and `|` escaping, corrupt/duplicate/orphan records, atomic replace |
+| `FileEventRepositoryTest` | 10 | File format round-trip, unicode and `|` escaping, corrupt/duplicate/orphan records, atomic replace, lock file, lock timeout, concurrent writers |
+| `ReportServiceTest` | 5 | Report aggregation, zero denominators, CSV quoting, CSV file writing |
 | `EventTest` | 5 | Domain invariants: positive capacity, immutability of records, `hasStarted` boundary |
 
 `InMemoryEventRepository` (in `src/test/java/com/eventmanagement/support`) is a test
@@ -76,4 +79,15 @@ The data file is `data/events.db` by default; override it with `-Devent.data.fil
 2. Menu **7** — register two attendees; note the `REG-XXXXXX` references.
 3. Menu **7** again — the third attempt is blocked with the capacity message.
 4. Menu **8** — cancel one registration; a place becomes available again.
-5. Restart the application and use menu **3** — the registrations are still present.
+5. Menu **10** — generate the report and export it to CSV.
+6. Restart the application and use menu **3** — the registrations are still present.
+
+## Concurrency
+
+All reads and writes go through an OS file lock on `data/events.db.lock`:
+
+- writers take an **exclusive** lock, readers a **shared** lock;
+- a writer waits at most 5 seconds, then fails with
+  `Timed out … Another process is still working on the data.`
+- the lock is taken on a separate file because the data file is replaced by an atomic
+  move on every save, which would detach a lock taken on the data file itself.

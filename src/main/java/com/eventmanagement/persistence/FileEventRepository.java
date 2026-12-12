@@ -10,12 +10,15 @@ import java.io.IOException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -30,7 +33,13 @@ import java.util.Set;
  * <p>Saving uses a temporary file in the same directory, forces it to disk and
  * then replaces the data file with an atomic move. A crash during a save can
  * therefore leave the previous complete data file in place but never a
- * half-written one. Concurrent writers are not coordinated (OPEN-12).</p>
+ * half-written one.</p>
+ *
+ * <p>Concurrent access is coordinated with an OS file lock on a sibling
+ * {@code .lock} file (OPEN-12): writers take an exclusive lock, readers take a
+ * shared one. Waiting is bounded by a timeout so a stuck process surfaces as an
+ * {@link IOException} instead of hanging the console forever. The lock is held on a
+ * separate file because the data file itself is replaced on every save.</p>
  */
 public final class FileEventRepository implements EventRepository {
 
@@ -38,19 +47,45 @@ public final class FileEventRepository implements EventRepository {
     private static final String EVENT_PREFIX = "E";
     private static final String REGISTRATION_PREFIX = "R";
     private static final char SEPARATOR = '|';
+    private static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(5);
+    private static final long LOCK_POLL_MILLIS = 25L;
 
     private final Path dataFile;
+    private final Path lockFile;
+    private final Duration lockTimeout;
 
     public FileEventRepository(Path dataFile) {
+        this(dataFile, DEFAULT_LOCK_TIMEOUT);
+    }
+
+    public FileEventRepository(Path dataFile, Duration lockTimeout) {
         this.dataFile = dataFile.toAbsolutePath().normalize();
+        this.lockFile = this.dataFile.resolveSibling(this.dataFile.getFileName() + ".lock");
+        this.lockTimeout = lockTimeout;
     }
 
     public Path dataFile() {
         return dataFile;
     }
 
+    public Path lockFile() {
+        return lockFile;
+    }
+
     @Override
     public DataSnapshot load() throws IOException {
+        return withLock(false, this::loadUnlocked);
+    }
+
+    @Override
+    public void save(DataSnapshot snapshot) throws IOException {
+        withLock(true, () -> {
+            saveUnlocked(snapshot);
+            return null;
+        });
+    }
+
+    private DataSnapshot loadUnlocked() throws IOException {
         if (!Files.exists(dataFile)) {
             return new DataSnapshot(List.of(), List.of());
         }
@@ -156,8 +191,7 @@ public final class FileEventRepository implements EventRepository {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    @Override
-    public void save(DataSnapshot snapshot) throws IOException {
+    private void saveUnlocked(DataSnapshot snapshot) throws IOException {
         Path parent = dataFile.getParent();
         if (parent == null) {
             parent = Path.of(".").toAbsolutePath().normalize();
@@ -211,5 +245,55 @@ public final class FileEventRepository implements EventRepository {
         } finally {
             Files.deleteIfExists(temporaryFile);
         }
+    }
+
+    /**
+     * Runs {@code action} while holding the repository lock.
+     *
+     * @param exclusive {@code true} for writers, {@code false} for shared readers
+     */
+    private <T> T withLock(boolean exclusive, LockedAction<T> action) throws IOException {
+        Path parent = lockFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        try (FileChannel channel = FileChannel.open(
+                lockFile,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.READ,
+                StandardOpenOption.WRITE);
+             FileLock ignored = acquire(channel, exclusive)) {
+            return action.run();
+        }
+    }
+
+    private FileLock acquire(FileChannel channel, boolean exclusive) throws IOException {
+        long deadline = System.nanoTime() + lockTimeout.toNanos();
+        while (true) {
+            try {
+                FileLock lock = channel.tryLock(0L, Long.MAX_VALUE, !exclusive);
+                if (lock != null) {
+                    return lock;
+                }
+            } catch (OverlappingFileLockException ex) {
+                // Another thread of this JVM already holds the region; keep waiting.
+            }
+            if (System.nanoTime() >= deadline) {
+                throw new IOException("Timed out after " + lockTimeout.toMillis()
+                        + " ms waiting for the data file lock " + lockFile
+                        + ". Another process is still working on the data.");
+            }
+            try {
+                Thread.sleep(LOCK_POLL_MILLIS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while waiting for the data file lock " + lockFile, ex);
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface LockedAction<T> {
+        T run() throws IOException;
     }
 }
