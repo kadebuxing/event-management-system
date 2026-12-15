@@ -17,12 +17,12 @@ This document links each completed Jira item in the **Event Management and Staff
 | OPEN-4 | Manage Event Capacity | 3 | Done | `EventService.updateCapacity`, capacity check in `registerAttendee`; menu 6 | `427b769`, `64b3b2f`, `582c044` |
 | OPEN-5 | Track Attendance | 2 | Done | `EventService.markAttended`, `attendedCount`; menu 9 | `64b3b2f`, `582c044` |
 | OPEN-6 | Cancel Registration | 2 | Done | `EventService.cancelRegistration`; menu 8 | `64b3b2f`, `582c044` |
-| OPEN-7 | Generate Reports | 5 | Done | `ReportService`, `EventReport`, `ReportOverview`; menu 10 with CSV export | `a7311ba` |
+| OPEN-7 | Generate Reports | 5 | Done | `ReportService`, `EventReport`, `ReportOverview`; menu 10 with CSV export | `4efdbc3` |
 | OPEN-8 | Cancel Event | 3 | Done | `EventService.cancelEvent`, `restoreEvent`; menu 5 | `427b769`, `582c044` |
 | OPEN-9 | Data Persistence | 5 | Done | `FileEventRepository` atomic save, domain records; startup load in `Main` | `e6f3d9e`, `582c044` |
 | OPEN-10 | Edit Event | 2 | Done | `EventService.editEvent`; menu 4 | `427b769`, `582c044` |
 | OPEN-11 | Add JUnit regression suite | 5 | Done | JUnit 5 suite in `src/test/java`; `InMemoryEventRepository` test double | `5ed1a55` |
-| OPEN-12 | Add file locking for concurrent access | 3 | Done | `FileEventRepository` shared/exclusive `FileLock` on a `.lock` file with timeout | `a7311ba` |
+| OPEN-12 | Add file locking for concurrent access | 3 | Done | `FileEventRepository` shared/exclusive `FileLock` on a `.lock` file with timeout | `4efdbc3` |
 
 Total: **43 / 43 story points**, **12 / 12 items Done**.
 
@@ -42,7 +42,7 @@ Total: **43 / 43 story points**, **12 / 12 items Done**.
 
 ### Code path
 
-`ConsoleApp.registerAttendeeFlow` 鈫?`EventService.registerAttendee` 鈫?`registeredCount` and `nextRegistrationReference` 鈫?`new Registration(...)` 鈫?`commit(...)` 鈫?`FileEventRepository.save(...)`.
+`ConsoleApp.registerAttendeeFlow` 閳?`EventService.registerAttendee` 閳?`registeredCount` and `nextRegistrationReference` 閳?`new Registration(...)` 閳?`commit(...)` 閳?`FileEventRepository.save(...)`.
 
 Related model and persistence: `Registration` record (reference, event ID, attendee name, timestamp, attended flag) and the `R|...` line in the single-file data format.
 
@@ -81,7 +81,7 @@ OPEN-9 established.
 | Acceptance criterion | Where it is implemented |
 | --- | --- |
 | Every Done story has automated tests covering its main and error paths. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9). |
-| The suite runs from a single command. | `./mvnw test` — 42 tests, 0 failures, ~5 s including compilation. |
+| The suite runs from a single command. | `./mvnw test` 鈥?42 tests, 0 failures, ~5 s including compilation. |
 | Tests are deterministic. | All service tests use `Clock.fixed(...)`; no test depends on `LocalDateTime.now()`. |
 | Storage failure never leaves the application in a corrupt state. | `rollsBackWhenSaveFails` asserts the failed event does not appear in `service.events()`. |
 
@@ -96,7 +96,7 @@ OPEN-9 established.
 | `582c044` | `feat: add console workflows and application entry point` | Menu, validation, tables, UTF-8 startup, data-file configuration |
 | `fabe54b` | `docs: add README with setup and Jira progress` | Build/run instructions and Jira mapping |
 | `3d4ca2b` | `test(OPEN-11): add JUnit 5 regression suite` | JUnit 5 setup, 34 tests, in-memory repository double, traceability update |
-| `a7311ba` | `feat(OPEN-7/OPEN-12): add report generation and file locking` | Report service with CSV export, menu 10, shared/exclusive file locking with timeout, 8 new tests |
+| `4efdbc3` | `feat(OPEN-7/OPEN-12): add report generation and file locking` | Report service with CSV export, menu 10, shared/exclusive file locking with timeout, 8 new tests |
 
 The history is layered by responsibility and by Jira key, so the commits for OPEN-3 can be inspected independently of the UI work.
 
