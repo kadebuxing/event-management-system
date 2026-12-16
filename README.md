@@ -50,7 +50,7 @@ deterministic and independent of the machine's date.
 
 | Test class | Tests | Covers |
 | --- | --- | --- |
-| `EventServiceTest` | 20 | Business rules: validation, capacity limits, registration, attendance, cancellation, rollback when persistence fails |
+| `EventServiceTest` | 22 | Business rules: validation, capacity limits, registration, attendance, cancellation, rollback when persistence fails |
 | `FileEventRepositoryTest` | 10 | File format round-trip, unicode and `|` escaping, corrupt/duplicate/orphan records, atomic replace, lock file, lock timeout, concurrent writers |
 | `ReportServiceTest` | 5 | Report aggregation, zero denominators, CSV quoting, CSV file writing |
 | `EventTest` | 5 | Domain invariants: positive capacity, immutability of records, `hasStarted` boundary |

@@ -4,7 +4,7 @@ This document links each completed Jira item in the **Event Management and Staff
 
 - Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
 - Repository: <https://github.com/kadebuxing/event-management-system>
-- Snapshot date: 25 November 2026
+- Snapshot date: 16 December 2026
 - Scope: all 12 items are implemented and marked **Done** in Jira.
 
 ## Status Summary
@@ -21,7 +21,7 @@ This document links each completed Jira item in the **Event Management and Staff
 | OPEN-8 | Cancel Event | 3 | Done | `EventService.cancelEvent`, `restoreEvent`; menu 5 | `427b769`, `582c044` |
 | OPEN-9 | Data Persistence | 5 | Done | `FileEventRepository` atomic save, domain records; startup load in `Main` | `e6f3d9e`, `582c044` |
 | OPEN-10 | Edit Event | 2 | Done | `EventService.editEvent`; menu 4 | `427b769`, `582c044` |
-| OPEN-11 | Add JUnit regression suite | 5 | Done | JUnit 5 suite in `src/test/java`; `InMemoryEventRepository` test double | `5ed1a55` |
+| OPEN-11 | Add JUnit regression suite | 5 | Done | JUnit 5 suite in `src/test/java`; `InMemoryEventRepository` test double | `3d4ca2b` |
 | OPEN-12 | Add file locking for concurrent access | 3 | Done | `FileEventRepository` shared/exclusive `FileLock` on a `.lock` file with timeout | `4efdbc3` |
 
 Total: **43 / 43 story points**, **12 / 12 items Done**.
@@ -42,7 +42,7 @@ Total: **43 / 43 story points**, **12 / 12 items Done**.
 
 ### Code path
 
-`ConsoleApp.registerAttendeeFlow` 閳?`EventService.registerAttendee` 閳?`registeredCount` and `nextRegistrationReference` 閳?`new Registration(...)` 閳?`commit(...)` 閳?`FileEventRepository.save(...)`.
+`ConsoleApp.registerAttendeeFlow` → `EventService.registerAttendee` → `registeredCount` and `nextRegistrationReference` → `new Registration(...)` → `commit(...)` → `FileEventRepository.save(...)`.
 
 Related model and persistence: `Registration` record (reference, event ID, attendee name, timestamp, attended flag) and the `R|...` line in the single-file data format.
 
@@ -71,7 +71,7 @@ OPEN-9 established.
 
 | Class | Tests | Focus |
 | --- | --- | --- |
-| `EventServiceTest` | 20 | Validation, capacity limits, registration, attendance, cancellation, persistence reload, rollback |
+| `EventServiceTest` | 22 | Validation, capacity limits, registration, attendance, cancellation, persistence reload, rollback |
 | `FileEventRepositoryTest` | 10 | Round-trip, unicode and `|` escaping, malformed/duplicate/orphan records, comments, lock file and lock timeout, concurrent writers |
 | `ReportServiceTest` | 5 | Aggregation, zero denominators, CSV quoting, CSV file writing |
 | `EventTest` | 5 | Record invariants, immutability, `hasStarted` boundary |
@@ -81,7 +81,7 @@ OPEN-9 established.
 | Acceptance criterion | Where it is implemented |
 | --- | --- |
 | Every Done story has automated tests covering its main and error paths. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9). |
-| The suite runs from a single command. | `./mvnw test` 鈥?42 tests, 0 failures, ~5 s including compilation. |
+| The suite runs from a single command. | `./mvnw test` — 42 tests, 0 failures, ~5 s including compilation. |
 | Tests are deterministic. | All service tests use `Clock.fixed(...)`; no test depends on `LocalDateTime.now()`. |
 | Storage failure never leaves the application in a corrupt state. | `rollsBackWhenSaveFails` asserts the failed event does not appear in `service.events()`. |
 
@@ -97,18 +97,20 @@ OPEN-9 established.
 | `fabe54b` | `docs: add README with setup and Jira progress` | Build/run instructions and Jira mapping |
 | `3d4ca2b` | `test(OPEN-11): add JUnit 5 regression suite` | JUnit 5 setup, 34 tests, in-memory repository double, traceability update |
 | `4efdbc3` | `feat(OPEN-7/OPEN-12): add report generation and file locking` | Report service with CSV export, menu 10, shared/exclusive file locking with timeout, 8 new tests |
+| `7a26c5f` | `docs: correct commit hash for OPEN-7/OPEN-12 evidence` | Corrected the traceability references for the final increment |
 
 The history is layered by responsibility and by Jira key, so the commits for OPEN-3 can be inspected independently of the UI work.
 
 ## Delivered Scope
 
 All 12 items in the Jira backlog are implemented, so nothing is carried forward as
-"deferred". Two of them were the last increment of the project:
+"deferred". Three items — OPEN-7, OPEN-11 and OPEN-12 — were completed as the final increment after Sprint 2 was closed:
 
 | Jira item | What was added | Evidence |
 | --- | --- | --- |
+| OPEN-11 Add JUnit regression suite | JUnit 5 suite with fixed-clock service tests, an in-memory repository double and file-level tests; 42 tests in total. | `EventServiceTest`, `FileEventRepositoryTest`, `ReportServiceTest`, `EventTest` |
 | OPEN-7 Generate Reports | `ReportService` builds an overview plus one row per event (capacity, registered, attended, available, fill % and attendance %), printed as a console table by menu 10 and exportable to CSV. | `ReportServiceTest`; manual run of menu 10 writes `reports/event-report.csv`. |
-| OPEN-12 File locking | `FileEventRepository` takes an exclusive `FileLock` on a sibling `data.txt.lock` for writes and a shared lock for reads, waiting at most 5 s before failing with a clear message. Locking a separate file keeps the atomic move of the data file safe. | `saveTimesOutWhileLocked`, `concurrentWritersStayConsistent`, `createsLockFile`. |
+| OPEN-12 File locking | `FileEventRepository` takes an exclusive `FileLock` on a sibling `events.db.lock` for writes and a shared lock for reads, waiting at most 5 s before failing with a clear message. Locking a separate file keeps the atomic move of the data file safe. | `saveTimesOutWhileLocked`, `concurrentWritersStayConsistent`, `createsLockFile`. |
 
 ### Why file locking needed care
 
