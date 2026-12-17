@@ -4,7 +4,7 @@ This document links each completed Jira item in the **Event Management and Staff
 
 - Jira board: <https://1951783639.atlassian.net/jira/software/projects/OPEN/boards/34/backlog>
 - Repository: <https://github.com/kadebuxing/event-management-system>
-- Snapshot date: 16 December 2026
+- Snapshot date: 17 December 2026
 - Scope: all 12 items are implemented and marked **Done** in Jira.
 
 ## Status Summary
@@ -52,9 +52,8 @@ OPEN-3 is the central business flow: it is the point where an event, the capacit
 
 ## Testing (OPEN-11)
 
-**User story:** As a developer, I want an automated regression suite, so that later
-changes cannot silently break the booking rules that OPEN-1, OPEN-3, OPEN-4 and
-OPEN-9 established.
+**User story:** As a developer, I want the business rules covered by JUnit tests, so
+that regressions are caught automatically in CI.
 
 ### Test design
 
@@ -80,10 +79,10 @@ OPEN-9 established.
 
 | Acceptance criterion | Where it is implemented |
 | --- | --- |
-| Every Done story has automated tests covering its main and error paths. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9). |
-| The suite runs from a single command. | `./mvnw test` — 42 tests, 0 failures, ~5 s including compilation. |
-| Tests are deterministic. | All service tests use `Clock.fixed(...)`; no test depends on `LocalDateTime.now()`. |
-| Storage failure never leaves the application in a corrupt state. | `rollsBackWhenSaveFails` asserts the failed event does not appear in `service.events()`. |
+| Introduce JUnit 5 with a standard build. | `pom.xml` adds `junit-jupiter` 5.11.4 (test scope) and `maven-surefire-plugin`; the suite runs with `./mvnw test`. |
+| Cover event creation, registration/capacity, cancellation, attendance and persistence. | `EventServiceTest` is grouped by story: `CreatingEvents` (OPEN-1), `EditingEvents` (OPEN-10), `ManagingCapacity` (OPEN-4), `CancellingEvents` (OPEN-8), `Registrations` (OPEN-3/5/6), `Persistence` (OPEN-9); `FileEventRepositoryTest` covers the file format and storage. |
+| Run in GitHub Actions. | `.github/workflows/maven.yml` runs `./mvnw -B -ntp clean test` on every push and pull request (JDK 17, Temurin). |
+| Keep current behaviour and messages unchanged. | The tests assert the existing messages (for example "reached its capacity", "must be in the future") and the full suite of 42 tests passes: `./mvnw test` — 42 tests, 0 failures, ~5 s including compilation. |
 
 ## Commit History
 

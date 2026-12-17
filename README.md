@@ -59,6 +59,13 @@ deterministic and independent of the machine's date.
 double that records writes and can simulate a disk failure, which is how the
 "state is not mutated when the save fails" rule is verified.
 
+## Continuous integration
+
+GitHub Actions runs the full test suite on every push and pull request to `main`:
+[`.github/workflows/maven.yml`](.github/workflows/maven.yml) checks out the
+repository, sets up JDK 17 (Temurin) and runs `./mvnw -B clean test`. A green run
+means all 42 tests pass on a clean checkout.
+
 ## Run
 
 ```bash
